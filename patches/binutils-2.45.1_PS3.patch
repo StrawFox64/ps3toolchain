@@ -1,5 +1,5 @@
 diff --git a/ld/emulparams/elf32_spu.sh b/ld/emulparams/elf32_spu.sh
-index 6993ca7..bab3929 100644
+index 523f3233..9fc4b889 100644
 --- a/ld/emulparams/elf32_spu.sh
 +++ b/ld/emulparams/elf32_spu.sh
 @@ -6,6 +6,8 @@ NO_REL_RELOCS=yes
@@ -12,7 +12,7 @@ index 6993ca7..bab3929 100644
  INITIAL_READONLY_SECTIONS='.interrupt : { KEEP(*(.interrupt)) }'
  if test -z "${CREATE_SHLIB}"; then
 diff --git a/ld/emultempl/spuelf.em b/ld/emultempl/spuelf.em
-index 92f2d16..a044661 100644
+index cda9a06a..c612cd07 100644
 --- a/ld/emultempl/spuelf.em
 +++ b/ld/emultempl/spuelf.em
 @@ -258,6 +258,14 @@ spu_elf_load_ovl_mgr (void)
@@ -24,25 +24,13 @@ index 92f2d16..a044661 100644
 +{
 +  gld${EMULATION_NAME}_before_parse ();
 +
-+  config.has_pie = `if test -n "$GENERATE_PIE_SCRIPT" ; then echo TRUE ; else echo FALSE ; fi`;
++  config.has_pie = `if test -n "$GENERATE_PIE_SCRIPT" ; then echo true ; else echo false ; fi`;
 +}
 +
  /* Go find if we need to do anything special for overlays.  */
  
  static void
-@@ -397,7 +405,11 @@ spu_elf_relink (void)
-   argv[my_argc++] = "-T";
-   argv[my_argc++] = auto_overlay_file;
-   argv[my_argc] = 0;
-+#if defined(_WIN32)
-+  execvp (argv[0], (const char* const*) argv);
-+#else
-   execvp (argv[0], (char *const *) argv);
-+#endif
-   perror (argv[0]);
-   _exit (127);
- }
-@@ -821,5 +833,6 @@ PARSE_AND_LIST_ARGS_CASES='
+@@ -827,5 +835,6 @@ PARSE_AND_LIST_ARGS_CASES='
  
  LDEMUL_AFTER_OPEN=spu_after_open
  LDEMUL_BEFORE_ALLOCATION=spu_before_allocation
@@ -50,41 +38,41 @@ index 92f2d16..a044661 100644
  LDEMUL_FINISH=gld${EMULATION_NAME}_finish
  LDEMUL_CHOOSE_TARGET=gld${EMULATION_NAME}_choose_target
 diff --git a/ld/ld.h b/ld/ld.h
-index a18b265..d504c3e 100644
+index c8688153..0560e100 100644
 --- a/ld/ld.h
 +++ b/ld/ld.h
-@@ -259,6 +259,9 @@ typedef struct {
+@@ -236,6 +236,9 @@ typedef struct
       parameter.  */
-   bfd_boolean has_shared;
+   bool has_shared;
  
-+  /* If TRUE, -pie is supported.  */
-+  bfd_boolean has_pie;
++  /* If TRUE, -pie is supported. */
++  bool has_pie;
 +
    /* If TRUE, build constructors.  */
-   bfd_boolean build_constructors;
+   bool build_constructors;
  
 diff --git a/ld/ldmain.c b/ld/ldmain.c
-index 7aacf0f..ac62d45 100644
+index 67c60c3f..81d056fd 100644
 --- a/ld/ldmain.c
 +++ b/ld/ldmain.c
-@@ -254,6 +254,7 @@ main (int argc, char **argv)
-   config.make_executable = TRUE;
-   config.magic_demand_paged = TRUE;
-   config.text_read_only = TRUE;
-+  config.has_pie = FALSE;
+@@ -665,6 +665,7 @@ main (int argc, char **argv)
+   config.make_executable = true;
+   config.magic_demand_paged = true;
+   config.text_read_only = true;
++  config.has_pie = false;
+   config.print_map_discarded = true;
+   link_info.disable_target_specific_optimizations = -1;
  
-   command_line.warn_mismatch = TRUE;
-   command_line.warn_search_mismatch = TRUE;
 diff --git a/ld/lexsup.c b/ld/lexsup.c
-index 20e0271..48df959 100644
+index bde20465..7505bd1e 100644
 --- a/ld/lexsup.c
 +++ b/ld/lexsup.c
-@@ -1212,6 +1212,8 @@ parse_args (unsigned argc, char **argv)
- 	      link_info.shared = TRUE;
- 	      link_info.pie = TRUE;
+@@ -1363,6 +1363,8 @@ parse_args (unsigned argc, char **argv)
+ 	      if (link_info.unresolved_syms_in_shared_libs == RM_NOT_YET_SET)
+ 		link_info.unresolved_syms_in_shared_libs = RM_IGNORE;
  	    }
 +	  else if (config.has_pie)
-+	    link_info.pie = TRUE;
++	    link_info.type = type_pie;
  	  else
- 	    einfo (_("%P%F: -pie not supported\n"));
+ 	    fatal (_("%P: -shared not supported\n"));
  	  break;
